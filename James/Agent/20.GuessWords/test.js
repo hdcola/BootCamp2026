@@ -1,32 +1,37 @@
-const games = new Map();   // 当前正在进行的局
+import 'dotenv/config';
+import { Bot, InlineKeyboardBuilder, ReplyKeyboardBuilder, EntityBuilder } from "node-telegram-bot-api";
 
-async function fetchRandomWord() {
-    try {
-        const res = await fetch('https://random-word-api.herokuapp.com/word');
-        const data = await res.json();
-        return data[0];            // 从数组里取出单词
-    } catch (err) {
-        console.log('获取单词失败：', err.message);
-        return 'apple';            // 请求失败时返回一个备用词，比如 'apple' 
-    }
-}
+const bot = new Bot(process.env.BOT_TOKEN)
 
-function maskWord(word, guseeset) {
-    let shown = ''
-    for (const ch of word) {
-        if (guseeset.includes(ch)) {
-            shown += ch
-            shown += ' '
-        } else {
-            shown += '_ '
-        }
-    }
+// 🎛️ inline keyboard as reply_markup
+// await bot.api.sendMessage({
+//     chat_id: 6209283073,
+//     text: "Choose:",
+//     reply_markup: new InlineKeyboardBuilder()
+//         .text("A", "a")
+//         .url("Docs", "https://core.telegram.org/bots/api")
+//         .row()
+//         .text("B", "b")
+//         .build(),
+// });
 
-    return shown.trim()
+// ⌨️ reply keyboard as reply_markup
+await bot.api.sendMessage({
+    chat_id: 6209283073,
+    text: "Yes or no?",
+    reply_markup: new ReplyKeyboardBuilder()
+        .text("Yes")
+        .text("No")
+        .build({ resize_keyboard: true }),
+});
 
-}
+// ✍️ rich text - EntityBuilder computes UTF-16 offsets for you
+// const { text, entities } = new EntityBuilder()
+//     .plain("Hello ")
+//     .bold("world")
+//     .link("docs", "https://github.com/yagop/node-telegram-bot-api")
+//     .build();
+// await bot.api.sendMessage({ chat_id: 6209283073, text, entities });
 
-function getRandomLetter(word) {
-    return word[Math.floor(word.length * Math.random())]
-}
-console.log(getRandomLetter('apple'));
+// any structured field is just a plain object - no wrapper needed
+// await bot.api.sendMessage({ chat_id: 6209283073, text: "hi", link_preview_options: { is_disabled: true } });
