@@ -14,7 +14,7 @@ const mainReplyKeyboard = new ReplyKeyboardBuilder()
     .text('🎮 开始游戏')
     .text('🔚 结束游戏')
     .text('⚙️ 游戏设置')
-    .build({ resize_keyboard: true, is_persistent: true });
+    .build({ resize_keyboard: true, is_persistent: true, selective: true });
 
 const settingStep1 = new ReplyKeyboardBuilder()
     .text('3').text('4').text('5').text('6')
@@ -22,13 +22,13 @@ const settingStep1 = new ReplyKeyboardBuilder()
     .text('7').text('8').text('9').text('10')
     .row()
     .text('🎲 随机')
-    .build({ resize_keyboard: true });
+    .build({ resize_keyboard: true, selective: true });
 
 const settingStep2 = new ReplyKeyboardBuilder()
     .text('1').text('2').text('3')
     .row()
     .text('4').text('5').text('🎲 随机')
-    .build({ resize_keyboard: true });
+    .build({ resize_keyboard: true, selective: true });
 
 bot.api.setMyCommands({
     commands: [
@@ -50,16 +50,16 @@ async function settingame(ctx) {
     const setstatus = userdialogstates.get(id)
     if (setstatus.status === 'IDLE') {
         setstatus.status = 'WAITING_LENGTH'
-        ctx.reply(name + ',📌【第 1/2 步】请输入期望的单词长度（3 ~ 10 之间的数字，或点 🎲 随机 表示随机长度）', { reply_markup: settingStep1 });
+        ctx.reply(name + ',📌【第 1/2 步】请输入期望的单词长度（3 ~ 10 之间的数字，或点 🎲 随机 表示随机长度）', { reply_parameters: { message_id: ctx.message.message_id }, reply_markup: settingStep1 });
         return
     }
     if (setstatus.status === 'WAITING_LENGTH') {
-        ctx.reply(name + ',请按 3 到 10 之间的整数，或点 🎲 随机 表示随机长度：', { reply_markup: settingStep1 });
+        ctx.reply(name + ',请按 3 到 10 之间的整数，或点 🎲 随机 表示随机长度：', { reply_parameters: { message_id: ctx.message.message_id }, reply_markup: settingStep1 });
         return
     }
     if (setstatus.status === 'WAITING_DIFF') {
         ctx.reply(name + `,✅ 单词长度已设置为：${sets.get(id).length} 字母
-难度设置请输入 1 到 5 之间的整数，或点 🎲 随机 表示随机难度：`, { reply_markup: settingStep2 });
+难度设置请输入 1 到 5 之间的整数，或点 🎲 随机 表示随机难度：`, { reply_parameters: { message_id: ctx.message.message_id }, reply_markup: settingStep2 });
         return
     }
 }
@@ -115,7 +115,7 @@ async function startgame(ctx) {
     console.log('text:', text);
 
     await ctx.reply('让我们愉快的猜单词吧！我已经想好了一个单词，你来猜吧');
-    await ctx.reply(name + ": " + text + ` 猜了${game.wrongs}次`, { reply_markup: mainReplyKeyboard })
+    await ctx.reply(name + ": " + text + ` 猜了${game.wrongs}次`, { reply_parameters: { message_id: ctx.message.message_id }, reply_markup: mainReplyKeyboard })
 }
 
 bot.command('start', async (ctx) => {
@@ -129,7 +129,7 @@ function stopgame(ctx) {
     let shown
 
     if (!games.has(id)) {
-        ctx.reply(name + ",目前并没有您的游戏局,如果想参加请按 🎮 开始游戏", { reply_markup: mainReplyKeyboard })
+        ctx.reply(name + ",目前并没有您的游戏局,如果想参加请按 🎮 开始游戏", { reply_parameters: { message_id: ctx.message.message_id }, reply_markup: mainReplyKeyboard })
         return
     }
     shown = maskWord(game.answer, game.answer)
@@ -271,7 +271,7 @@ bot.on('message', async (ctx) => {
     }
     if (idstates.status === 'WAITING_DIFF') {
         if (!(Number.isInteger(numb) && (numb >= 0 && numb <= 5))) {
-            ctx.reply(name + ', ❌ 输入无效！请输入 0 到 5 之间的整数（1~5 为难度等级，或点 🎲 随机 表示随机）：', { reply_markup: settingStep2 })
+            ctx.reply(name + ', ❌ 输入无效！请输入 0 到 5 之间的整数（1~5 为难度等级，或点 🎲 随机 表示随机）：', { reply_parameters: { message_id: ctx.message.message_id }, reply_markup: settingStep2 })
             return
         }
         idstates.status = 'IDLE'
@@ -279,7 +279,7 @@ bot.on('message', async (ctx) => {
         ctx.reply(name + `, 🎉 设置已成功保存！
 📏 单词长度：${sets.get(id).length} 个字母
 🎯 游戏难度：（Level ${sets.get(id).diff}）
-💡 点按 🎮 开始游戏 即可按新配置开启游戏！`, { reply_markup: mainReplyKeyboard })
+💡 点按 🎮 开始游戏 即可按新配置开启游戏！`, { reply_parameters: { message_id: ctx.message.message_id }, reply_markup: mainReplyKeyboard })
         return
 
     }
