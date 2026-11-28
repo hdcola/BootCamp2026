@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Bot } from 'node-telegram-bot-api';
+import { Bot, ReplyKeyboardBuilder } from 'node-telegram-bot-api';
 import { run } from 'node-telegram-bot-api/node';
 
 const bot = new Bot(process.env.BOT_TOKEN);
@@ -10,6 +10,25 @@ const sets = new Map();
 const userdialogstates = new Map();
 // const record = new Map()
 
+const mainReplyKeyboard = new ReplyKeyboardBuilder()
+    .text('🎮 开始游戏')
+    .text('🔚 结束游戏')
+    .text('⚙️ 游戏设置')
+    .build({ resize_keyboard: true, is_persistent: true });
+
+const settingStep1 = new ReplyKeyboardBuilder()
+    .text('3').text('4').text('5').text('6')
+    .row()
+    .text('7').text('8').text('9').text('10')
+    .row()
+    .text('🎲 随机')
+    .build({ resize_keyboard: true });
+
+const settingStep2 = new ReplyKeyboardBuilder()
+    .text('1').text('2').text('3')
+    .row()
+    .text('4').text('5').text('🎲 随机')
+    .build({ resize_keyboard: true });
 
 bot.api.setMyCommands({
     commands: [
@@ -20,9 +39,9 @@ bot.api.setMyCommands({
 
 })
 
-
-bot.command('settings', (ctx) => {
+async function settingame(ctx) {
     const id = ctx.from.id;
+    const name = ctx.from.first_name
 
     if (!sets.has(id)) {
         sets.set(id, { length: 0, diff: 0 })
@@ -31,18 +50,22 @@ bot.command('settings', (ctx) => {
     const setstatus = userdialogstates.get(id)
     if (setstatus.status === 'IDLE') {
         setstatus.status = 'WAITING_LENGTH'
-        ctx.reply('📌【第 1/2 步】请输入期望的单词长度（3 ~ 10 之间的数字，输入 0 表示随机）');
+        ctx.reply(name + ',📌【第 1/2 步】请输入期望的单词长度（3 ~ 10 之间的数字，或点 🎲 随机 表示随机长度）', { reply_markup: settingStep1 });
         return
     }
     if (setstatus.status === 'WAITING_LENGTH') {
-        ctx.reply('请输入 3 到 10 之间的整数，或输入 0 表示随机长度：');
+        ctx.reply(name + ',请按 3 到 10 之间的整数，或点 🎲 随机 表示随机长度：', { reply_markup: settingStep1 });
         return
     }
     if (setstatus.status === 'WAITING_DIFF') {
-        ctx.reply(`✅ 单词长度已设置为：${sets.get(id).length} 字母
-难度设置请输入 1 到 5 之间的整数，或输入 0 表示随机难度：`);
+        ctx.reply(name + `,✅ 单词长度已设置为：${sets.get(id).length} 字母
+难度设置请输入 1 到 5 之间的整数，或点 🎲 随机 表示随机难度：`, { reply_markup: settingStep2 });
         return
     }
+}
+
+bot.command('settings', async (ctx) => {
+    await settingame(ctx)
 })
 
 async function fetchRandomWord(leng, diff) {
@@ -68,7 +91,7 @@ function getRandomLetter(word) {
     return word[Math.floor(word.length * Math.random())]
 }
 
-bot.command('start', async (ctx) => {
+async function startgame(ctx) {
     const id = ctx.from.id;
     const name = ctx.from.first_name
     let l = 0
@@ -92,23 +115,31 @@ bot.command('start', async (ctx) => {
     console.log('text:', text);
 
     await ctx.reply('让我们愉快的猜单词吧！我已经想好了一个单词，你来猜吧');
-    await ctx.reply(name + ": " + text + ` 猜了${game.wrongs}次`)
+    await ctx.reply(name + ": " + text + ` 猜了${game.wrongs}次`, { reply_markup: mainReplyKeyboard })
+}
+
+bot.command('start', async (ctx) => {
+    await startgame(ctx)
 });
 
-bot.command('stop', (ctx) => {
+function stopgame(ctx) {
     const id = ctx.from.id;
     const name = ctx.from.first_name
     const game = games.get(id)
     let shown
 
     if (!games.has(id)) {
-        ctx.reply(name + ",目前并没有您的游戏局,如果想参加请输入 /start ")
+        ctx.reply(name + ",目前并没有您的游戏局,如果想参加请按 🎮 开始游戏", { reply_markup: mainReplyKeyboard })
         return
     }
     shown = maskWord(game.answer, game.answer)
     ctx.reply(name + ": " + shown + ` 很遗憾,您失败了,一共猜错过${game.wrongs}次`)
     console.log(name + ": " + "答案是:" + " " + shown + `很遗憾,失败了,一共用了${game.wrongs}次`)
     games.delete(id)
+}
+
+bot.command('stop', (ctx) => {
+    stopgame(ctx)
 })
 
 function maskWord(word, guseeset) {
@@ -128,7 +159,7 @@ function maskWord(word, guseeset) {
 async function wins(game, ctx, text) {
     const shown = maskWord(game.answer, game.answer)
     await ctx.reply(ctx.from.first_name + ": " + shown + ` 恭喜你,猜对了,一共用了${game.wrongs}次`)
-    await ctx.reply('还想开始情按 /start')
+    await ctx.reply('继续玩可以点 🎮 开始游戏')
     console.log(ctx.from.first_name + ": " + "猜的:" + text + "   " + shown + `恭喜你,猜对了,一共用了${game.wrongs}次`)
     games.delete(ctx.from.id)
 }
@@ -149,11 +180,11 @@ bot.hears(/^[a-zA-Z]+$/, (ctx) => {
 
     if (!userdialogstates.has(id)) { return }
     if (userdialogstates.get(id).status === 'WAITING_LENGTH') {
-        ctx.reply('❌ 输入无效！请输入 3 到 10 之间的整数，或输入 0 表示随机长度：')
+        ctx.reply('❌ 输入无效！请输入 3 到 10 之间的整数，或点 🎲 随机 表示随机长度：')
         return
     }
     if (userdialogstates.get(id).status === 'WAITING_DIFF') {
-        ctx.reply('❌ 输入无效！请输入 0 到 5 之间的整数（1~5 为难度等级，0 为随机）：')
+        ctx.reply('❌ 输入无效！请点 1~5 选难度，或点 🎲 随机：')
         return
     }
     if (!games.has(id)) { return }
@@ -198,50 +229,64 @@ bot.hears(/^[a-zA-Z]+$/, (ctx) => {
 })
 
 
-bot.on('message', (ctx) => {
+bot.on('message', async (ctx) => {
     const id = ctx.from.id
     const name = ctx.from.first_name
     const message = ctx.message.text
-    const numb = Number(message)
+    let numb = Number(message)
+    if (message === '🎲 随机') numb = 0
+
+    if (message === "🎮 开始游戏") {
+        await startgame(ctx)
+        return
+    }
+    if (message === "⚙️ 游戏设置") {
+        await settingame(ctx)
+        return
+    }
+    if (message === "🔚 结束游戏") {
+        await stopgame(ctx)
+        return
+    }
 
     if (!userdialogstates.has(id)) { return }
     const idstates = userdialogstates.get(id)
     if (idstates.status === 'WAITING_LENGTH') {
         if (!(Number.isInteger(numb) && (numb === 0 || (numb >= 3 && numb <= 10)))) {
-            ctx.reply('❌ 输入无效！请输入 3 到 10 之间的整数，或输入 0 表示随机长度：')
+            ctx.reply(name + ', ❌ 输入无效！请输入 3 到 10 之间的整数，或点 🎲 随机 表示随机长度：')
             return
         }
         idstates.status = 'WAITING_DIFF'
         sets.get(id).length = numb
-        ctx.reply(`✅ 单词长度已设置为：${sets.get(id).length} 字母
+        ctx.reply(name + `, ✅ 单词长度已设置为：${sets.get(id).length} 字母
 📌【第 2/2 步】请输入游戏难易度等级（1 ~ 5）：
     · 1 - 🟢 简单（常见高频词）
     · 2 - 🟡 较易
     · 3 - 🟠 中等
     · 4 - 🔴 较难
     · 5 - 🟣 困难（生僻稀有词）
-    · 0 - 🎲 随机/默认难度`)
+    · 0 - 🎲 随机/默认难度`, { reply_markup: settingStep2 })
         return
 
     }
     if (idstates.status === 'WAITING_DIFF') {
         if (!(Number.isInteger(numb) && (numb >= 0 && numb <= 5))) {
-            ctx.reply('❌ 输入无效！请输入 0 到 5 之间的整数（1~5 为难度等级，0 为随机）：')
+            ctx.reply(name + ', ❌ 输入无效！请输入 0 到 5 之间的整数（1~5 为难度等级，或点 🎲 随机 表示随机）：', { reply_markup: settingStep2 })
             return
         }
         idstates.status = 'IDLE'
         sets.get(id).diff = numb
-        ctx.reply(`🎉 设置已成功保存！
+        ctx.reply(name + `, 🎉 设置已成功保存！
 📏 单词长度：${sets.get(id).length} 个字母
 🎯 游戏难度：（Level ${sets.get(id).diff}）
-💡 发送 /start 即可按新配置开启游戏！`)
+💡 点按 🎮 开始游戏 即可按新配置开启游戏！`, { reply_markup: mainReplyKeyboard })
         return
 
     }
     if (!games.has(id)) { return }
     // 拿出这个人的局信息:
 
-    ctx.reply(name + ",请猜单个字母或纯字母的单词,如果不想玩了请输入 /stop !")
+    ctx.reply(name + ",请猜单个字母或纯字母的单词,如果不想玩了请按🔚 结束游戏")
     console.log(name + "发了不合规输入,输入了" + ctx.message.text)
 
 
