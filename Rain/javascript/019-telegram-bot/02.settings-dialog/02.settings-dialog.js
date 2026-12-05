@@ -32,7 +32,9 @@ bot.command("setting", async (ctx) => {
     userDialogStates.set(ctx.from.id, "WAITING_LENGTH")
     await ctx.reply("Please choose the lenght of the word, Max:7 and Min:4. If you input a inccorect number, it will result in something random")
     const UserId = ctx.from.id
+    if(!person.has(UserId)){
     await createPlayer(UserId)
+    }
     console.log(person)
 
 })
@@ -40,7 +42,9 @@ bot.command("setting", async (ctx) => {
 bot.command("start", async (ctx) => {
 
     const UserId = ctx.from.id
+    if(!person.has(UserId)){
     await createPlayer(UserId)
+    }
     const player = person.get(UserId)
 
     userDialogStates.set(ctx.from.id, "Game")
@@ -48,7 +52,6 @@ bot.command("start", async (ctx) => {
     await getWord(ctx, player)
 
     ctx.reply(` we will be playing a game of guessing your word now take your guesse, the words lenght is ${player.length}`)
-
 
 })
 
@@ -60,30 +63,40 @@ bot.on("message", (ctx) => {
 
     const userState = userDialogStates.get(ctx.from.id)
 
-    let args = (ctx.message?.text)
+    const args = (ctx.message?.text)
+    if(args === undefined){
+        ctx.reply("not valid input")
+    }
+
+    const num = Number(args)
 
 
     if (userState == "WAITING_LENGTH") {
         console.log("detected state")
         console.log(player)
-        if (args >= 4 && args <= 7) {
+        if(Number.isInteger(num)){
+        if (Number.isInteger(Number(args)) && args >= 4 && args <= 7) {
             player.length = Number(args)
         } else {
             player.length = Math.floor(Math.random() * 6) + 1
 
         }
+    }
         console.log(player)
         userDialogStates.delete(UserId)
         ctx.reply(`your lenght is ${player.length}`)
         userDialogStates.set(ctx.from.id, "WAITING_DIFF")
         ctx.reply("Choose your difficulty, from 1-5")
     } else if (userState == "WAITING_DIFF") {
+        if(Number.isInteger(num)){
         if (args >= 1 && args <= 5) {
             player.diff = Number(args)
         } else {
             console.log(player)
             player.diff = Math.floor(Math.random() * 4) + 1
         }
+    
+    }
         console.log(player)
         ctx.reply("setting is complete please now use /start to start the game")
     } else if (userState == "Game") {
@@ -91,7 +104,7 @@ bot.on("message", (ctx) => {
 
         const gameWord = new Set(WOrds)
 
-        const mySet = new Set(args)
+        const mySet = new Set(args.toLowerCase().replace(/[^a-z]/g, ""))
         console.log(gameWord)
         console.log(mySet)
         let mysteriousAmount = ""
@@ -99,24 +112,24 @@ bot.on("message", (ctx) => {
 
         console.log(gameWord.intersection(mySet))
 
-
-       if (WOrds.includes(args)) {
-            player.succesfulLetter.add(args)
+        for(const letter of mySet)
+       if (WOrds.includes(letter)) {
+            player.succesfulLetter.add(letter)
             ctx.reply("successful guess")
         } else {
             ctx.reply("uncorrect")
         }
         let hasUnderline = false
-        for (let i = 0; i < WOrds.length; i++) {
-            for (let j = 0; j < args.length; j++) {
-                if (player.succesfulLetter.has(WOrds[i])) {
-                    mysteriousAmount += WOrds[i]
+        for(const letter of WOrds){
+                if (player.succesfulLetter.has(letter)) {
+                    mysteriousAmount += letter
 
                 } else {
                     mysteriousAmount += "_"
                     hasUnderline = true
                 }
-            }
+            
+            
         }
         console.log(hasUnderline)
         if(hasUnderline === false){
